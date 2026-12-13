@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta Harga Rumah Jogja & Solo Raya vs UMK 2026 | @alfianalytics</title>
+  <meta name="description" content="Dashboard interaktif analisis 8.804 listing rumah di DIY & Karesidenan Surakarta (12 kab/kota, 203 kecamatan) dibandingkan dengan UMK 2026 & simulasi KPR." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <nav class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand-back" href="../index.html">&larr; Alfian Hakim Portfolio</a>
+      <span class="topbar-tag mono">@alfianalytics &bull; Spatial Housing Study</span>
+    </div>
+  </nav>
+
+  <header class="masthead">
+    <div class="container">
+      <div class="kicker mono">DIY + Karesidenan Surakarta &bull; 12 Kab/Kota &bull; 8.804 Listing Bersih</div>
+      <h1>Peta Harga Rumah Jogja &amp; Solo Raya vs Daya Beli UMK 2026</h1>
+      <p class="masthead-sub">
+        Eksplorasi interaktif 8.804 rumah dijual hasil web scraping Brighton, Rumah123, dan 99.co (Desember 2026) — membedah hotspot harga per kecamatan, efek lembah harga Klaten, serta simulasi kopi, UMK 2026, dan cicilan KPR.
+      </p>
+    </div>
+  </header>
+
+  <div class="filter-bar">
+    <div class="container filter-row">
+      <div class="filter-group">
+        <span class="filter-label mono">Wilayah</span>
+        <div class="pill-group" id="regionPills">
+          <button class="pill-btn active" data-region="ALL">Semua (12)</button>
+          <button class="pill-btn" data-region="DIY">D.I. Yogyakarta (5)</button>
+          <button class="pill-btn" data-region="Solo Raya">Solo Raya (7)</button>
+        </div>
+        <select id="kabSelect" aria-label="Pilih Kabupaten/Kota">
+          <option value="ALL">Semua Kab/Kota</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <span class="filter-label mono">Filter Bujet</span>
+        <select id="budgetSelect" aria-label="Pilih Rentang Bujet">
+          <option value="ALL">Semua Harga</option>
+          <option value="0-0.5">&lt; Rp 500 Juta (Entry)</option>
+          <option value="0.5-1">Rp 500 Jt – 1 Miliar</option>
+          <option value="1-2">Rp 1 – 2 Miliar</option>
+          <option value="2-5">Rp 2 – 5 Miliar</option>
+          <option value="5-99">&gt; Rp 5 Miliar</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <main class="container">
+    <!-- KPI Strip -->
+    <section class="kpi-strip" id="kpiStrip">
+      <div class="kpi-item">
+        <div class="kpi-code mono">n_listings_clean</div>
+        <div class="kpi-val" id="kpiN">—</div>
+        <div class="kpi-sub" id="kpiNSub">Memuat dataset...</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-code mono">median_price_idr</div>
+        <div class="kpi-val text-mint" id="kpiMedP">—</div>
+        <div class="kpi-sub" id="kpiP25P75">IQR P25–P75</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-code mono">median_price_m2_lt</div>
+        <div class="kpi-val text-amber" id="kpiMedM2">—</div>
+        <div class="kpi-sub">Harga tanah per m²</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-code mono">share_under_500jt</div>
+        <div class="kpi-val text-sky" id="kpiPct500">—</div>
+        <div class="kpi-sub">Porsi rumah &lt; Rp 500 Jt</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-code mono">median_lt / median_lb</div>
+        <div class="kpi-val" id="kpiSpecs">—</div>
+        <div class="kpi-sub">Luas tanah &amp; bangunan median</div>
+      </div>
+    </section>
+
+    <!-- Section 1: Choropleth Map -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker mono">01 &bull; Spatial Choropleth (203 Kecamatan)</div>
+          <h2 class="section-title">Peta Hotspot Harga per Kecamatan</h2>
+          <p class="section-desc">Arahkan kursor atau klik kecamatan di peta untuk inspeksi detail harga, luas median, dan beban terhadap UMK setempat.</p>
+        </div>
+        <div class="pill-group" id="mapMetricPills">
+          <button class="pill-btn active" data-metric="med_m2">Harga / m² Tanah</button>
+          <button class="pill-btn" data-metric="med_p">Median Harga Total</button>
+          <button class="pill-btn" data-metric="pct_500">Porsi &lt; Rp 500 Jt</button>
+        </div>
+      </div>
+
+      <div class="map-grid">
+        <div class="map-wrap">
+          <div id="map"></div>
+          <div class="map-inspector" id="mapInspector">
+            <div class="mono" style="font-size:10px;color:var(--mint);">INSPEKTOR KECAMATAN</div>
+            <div style="font-size:14px;font-weight:700;margin:2px 0;">Arahkan / klik peta</div>
+            <div style="color:var(--text-sec);font-size:11.5px;">Kecamatan abu-abu menandakan sampel &lt; 3 listing di portal.</div>
+          </div>
+          <div class="map-legend" id="mapLegend">
+            <div class="mono" id="legendTitle" style="font-weight:700;">MEDIAN HARGA / m² TANAH</div>
+            <div class="legend-bar" id="legendBar"></div>
+            <div class="legend-ticks" id="legendTicks"></div>
+          </div>
+        </div>
+
+        <div class="side-panel">
+          <div class="panel-subhead mono">
+            <span class="text-coral">TOP 8 KECAMATAN TERMAHAL (n &ge; 15)</span>
+            <span style="color:var(--text-muted)">median_price_m2_lt</span>
+          </div>
+          <div id="topKecList"></div>
+
+          <div class="panel-subhead mono" style="margin-top:14px;">
+            <span class="text-mint">5 ZONA ENTRY TERJANGKAU (n &ge; 15)</span>
+            <span style="color:var(--text-muted)">median_price_m2_lt</span>
+          </div>
+          <div id="botKecList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Simulator Kopi vs UMK vs KPR -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker mono">02 &bull; Interactive Affordability Simulator</div>
+          <h2 class="section-title">Simulator Gen Z: Uang Ngopi vs UMK 2026 vs KPR Rumah</h2>
+          <p class="section-desc">Uji langsung berapa tahun gaji (atau gelas kopi) yang dibutuhkan di tiap kab/kota, dan berapa % rumah yang cicilan KPR-nya aman (&le; 30% penghasilan).</p>
+        </div>
+      </div>
+
+      <div class="sim-layout">
+        <div class="sim-controls">
+          <div class="ctrl-block">
+            <div class="ctrl-head">
+              <span>Pilih Daerah Target</span>
+              <button class="btn-mini" id="btnUseUmk">Pakai UMK 2026</button>
+            </div>
+            <select id="simKab" style="width:100%;"></select>
+          </div>
+
+          <div class="ctrl-block">
+            <div class="ctrl-head">
+              <span>Penghasilan Bulanan</span>
+              <strong id="lblIncome">Rp 2,54 Jt</strong>
+            </div>
+            <input type="range" id="simIncome" min="2000000" max="25000000" step="250000" value="2538691" />
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:4px;">
+              <span>Rp 2 Jt</span>
+              <label style="cursor:pointer;color:var(--sky);"><input type="checkbox" id="simDual" /> Dual Income (2&times;)</label>
+              <span>Rp 25 Jt</span>
+            </div>
+          </div>
+
+          <div class="ctrl-block">
+            <div class="ctrl-head">
+              <span>Jajan Kopi / Nongkrong per Hari</span>
+              <strong id="lblCoffee">Rp 25.000</strong>
+            </div>
+            <input type="range" id="simCoffee" min="10000" max="75000" step="5000" value="25000" />
+          </div>
+
+          <div class="ctrl-block" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div>
+              <div class="ctrl-head"><span>DP %</span></div>
+              <input type="number" id="simDp" value="10" min="0" max="50" style="width:100%;" />
+            </div>
+            <div>
+              <div class="ctrl-head"><span>Tenor (Thn)</span></div>
+              <input type="number" id="simTenor" value="20" min="5" max="30" style="width:100%;" />
+            </div>
+            <div>
+              <div class="ctrl-head"><span>Bunga %</span></div>
+              <input type="number" id="simRate" value="7.5" min="3" max="15" step="0.5" style="width:100%;" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sim-results-grid">
+            <div class="sim-stat">
+              <div class="sim-stat-label mono">Price-to-Income (100% Gaji)</div>
+              <div class="sim-stat-big text-amber" id="simPirVal">—</div>
+              <div class="sim-stat-note" id="simPirNote">—</div>
+            </div>
+            <div class="sim-stat">
+              <div class="sim-stat-label mono">Matematika Puasa Ngopi</div>
+              <div class="sim-stat-big text-coral" id="simCoffeeVal">—</div>
+              <div class="sim-stat-note" id="simCoffeeNote">—</div>
+            </div>
+            <div class="sim-stat">
+              <div class="sim-stat-label mono">Rumah Aman KPR (&le;30% Gaji)</div>
+              <div class="sim-stat-big text-mint" id="simKprShare">—</div>
+              <div class="sim-stat-note" id="simKprNote">—</div>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <h3 class="chart-title">Perbandingan 12 Kab/Kota: Tahun Gaji UMK 2026 &amp; Beban Cicilan KPR</h3>
+            <p class="chart-sub">price_to_income_ratio (tahun gaji UMK untuk rumah median vs kuartil bawah P25)</p>
+            <div class="chart-canvas-wrap">
+              <canvas id="chartUmk"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Twin-Peak & Value for Money -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker mono">03 &bull; Corridor Dynamics &amp; Purchasing Power</div>
+          <h2 class="section-title">Efek "Twin-Peak" Jogja–Solo &amp; Uji Daya Beli Bujet yang Sama</h2>
+          <p class="section-desc">Bagaimana harga tanah bergerak di koridor Barat–Timur dan seberapa luas rumah yang didapat dengan filter bujet aktif di atas.</p>
+        </div>
+      </div>
+
+      <div class="charts-2col">
+        <div class="chart-box">
+          <h3 class="chart-title">Profil Lintas Barat &rarr; Timur: Lembah Harga Klaten</h3>
+          <p class="chart-sub">median_price_m2_lt &amp; rentang P25–P75 sepanjang koridor utama (-7.95&deg; s/d -7.45&deg; LS)</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="chartTwinPeak"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <h3 class="chart-title" id="vfmTitle">Uji Daya Beli: Dapat Luas Berapa m²?</h3>
+          <p class="chart-sub" id="vfmSub">Median LT &amp; LB per kab/kota pada filter bujet terpilih (n &ge; 10)</p>
+          <div class="chart-canvas-wrap">
+            <canvas id="chartVfm"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-box" style="margin-top:20px;">
+        <h3 class="chart-title">Hirarki Harga/m² Tanah 12 Kab/Kota &amp; Porsi Rumah &lt; Rp 500 Juta</h3>
+        <p class="chart-sub">median_price_m2_lt (Rp Jt/m²) dibandingkan dengan persentase ketersediaan rumah entry-level</p>
+        <div class="chart-canvas-tall">
+          <canvas id="chartKabRank"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Searchable Kecamatan Table -->
+    <section class="section">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker mono">04 &bull; Granular Explorer</div>
+          <h2 class="section-title">Eksplorasi Data per Kecamatan</h2>
+          <p class="section-desc">Cari kecamatan (mis. <em>Klaten Selatan, Depok, Colomadu, Kartasura</em>) dan klik header kolom untuk mengurutkan.</p>
+        </div>
+      </div>
+
+      <div class="table-controls">
+        <input type="text" id="kecSearch" placeholder="Cari kecamatan atau kab/kota..." style="min-width:260px;" />
+        <label style="font-size:12.5px;color:var(--text-sec);cursor:pointer;">
+          <input type="checkbox" id="kecMinSample" checked /> Hanya tampilkan kecamatan dengan n &ge; 10 listing
+        </label>
+        <span class="mono" id="kecCountInfo" style="font-size:12px;color:var(--text-muted);margin-left:auto;"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="kec">Kecamatan</th>
+              <th data-sort="kab">Kab/Kota</th>
+              <th data-sort="reg">Wilayah</th>
+              <th data-sort="n" class="num">Listing</th>
+              <th data-sort="med_m2" class="num">Median / m²</th>
+              <th data-sort="med_p" class="num">Median Total</th>
+              <th data-sort="med_lt" class="num">Med LT</th>
+              <th data-sort="med_lb" class="num">Med LB</th>
+              <th data-sort="pct_500" class="num">&lt; Rp 500 Jt</th>
+            </tr>
+          </thead>
+          <tbody id="kecTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div>
+        <strong>Sumber &amp; Metodologi:</strong> Gabungan listing rumah dijual aktif dari Brighton, Rumah123, dan 99.co (diambil 13 Des 2026; 11.698 mentah &rarr; 8.804 unik setelah deduplikasi &amp; filter Rp 100 Jt–50 M). Batas kecamatan dari GADM 4.1. UMK 2026 mengacu Kepgub DIY No. 443/2025 &amp; Kepgub Jateng No. 100.3.3.1/505/2025.
+      </div>
+      <div class="mono">
+        Built by <a href="../index.html">Alfian Hakim (@alfianalytics)</a>
+      </div>
+    </footer>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
